@@ -1,36 +1,75 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Le Boulier
 
-## Getting Started
+Application de loto (quine) pour jouer les cartons des participants absents sur un ordinateur ou un téléphone. Le bénévole saisit les participants, génère les cartons, puis tire les boules partie après partie ; l'app détecte les gagnants.
 
-First, run the development server:
+- En ligne : https://tcatinaud.github.io/boulier/
+- Version hors ligne (zip) : [Releases](https://github.com/TCatinaud/boulier/releases)
+- Guide pour les utilisateurs : [INSTALLATION.md](INSTALLATION.md)
+
+## Stack
+
+- Vite 8, React 19, TypeScript, Tailwind CSS v4
+- `vite-plugin-singlefile` : le build produit un seul `index.html` autonome (JS et CSS intégrés), qui s'ouvre aussi par double-clic (`file://`)
+- Aucune donnée sur un serveur : tout l'état est dans le `localStorage` du navigateur, sous une seule clé (`le-boulier`)
+- Service worker et manifeste PWA pour la version en ligne (installation sur téléphone, usage sans réseau) ; ils ne sont pas chargés en `file://`
+- Vitest pour la logique métier
+
+## Prérequis
+
+- Node 24
+- pnpm 12 (`corepack enable` suffit)
+
+## Lancer le projet
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+L'app est servie sur http://localhost:5173. Le service worker n'est pas actif en développement.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Vérifier
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+pnpm lint
+pnpm test        # en mode watch ; pnpm vitest run pour un seul passage
+```
 
-## Learn More
+## Construire
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+pnpm build
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Le résultat est dans `dist/` : `index.html` et les fichiers de `public/` (icônes, manifeste, service worker). Pour tester :
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- en `file://` : `open dist/index.html` ;
+- comme en ligne, avec le service worker : `pnpm preview`, puis http://localhost:4173.
 
-## Deploy on Vercel
+## Organisation du code
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```
+src/
+  domain/     logique métier, sans React : cartons, parties, gains, sauvegarde, exports CSV
+  ecrans/     écrans de l'app : création du jeu, partie en cours, fin du jeu
+  ui/         composants partagés : modale, icônes, styles
+  stockage.ts lecture et écriture du localStorage, téléchargement des fichiers
+public/       icônes, manifeste et service worker, copiés tels quels dans dist/
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+L'état du jeu est reconstruit à partir de la configuration, des cartons et d'un journal d'événements : annuler une action revient à retirer le dernier événement. Le schéma de sauvegarde est versionné et migré à l'import.
+
+## Publier
+
+Le workflow `.github/workflows/publication.yml` lance le lint, les tests et le build à chaque push et à chaque pull request.
+
+- **Site** : chaque push sur `main` met à jour GitHub Pages.
+- **Zip** : chaque tag `v*` crée une release avec `le-boulier-vX.Y.Z.zip`.
+
+```bash
+git checkout main && git pull
+git tag -a v0.2.0 -m "Le Boulier 0.2.0"
+git push origin v0.2.0
+```
+
+Pensez à mettre à jour `version` dans `package.json` avant de créer le tag.
