@@ -55,8 +55,8 @@ export default function App() {
 
   const etat = useMemo(() => (donnees.jeu ? etatJeu(donnees.jeu, donnees.journal) : null), [donnees]);
 
-  const supprimer = () => {
-    exporterSauvegarde(donnees);
+  const supprimer = (sauvegarder: boolean) => {
+    if (sauvegarder) exporterSauvegarde(donnees);
     effacer();
     setSuppression(false);
     setDonnees({ ...donneesVides(), brouillon: brouillonVide() });

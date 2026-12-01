@@ -7,7 +7,7 @@ const MOT = "SUPPRIMER";
 interface Props {
   ouverte: boolean;
   onFermer: () => void;
-  onSupprimer: () => void;
+  onSupprimer: (sauvegarder: boolean) => void;
 }
 
 export function ModaleSuppression({ ouverte, onFermer, onSupprimer }: Props) {
@@ -31,11 +31,22 @@ export function ModaleSuppression({ ouverte, onFermer, onSupprimer }: Props) {
           </button>
           <button
             type="button"
+            className={bouton.dangerContour}
+            disabled={!confirme}
+            onClick={() => {
+              setSaisie("");
+              onSupprimer(false);
+            }}
+          >
+            Supprimer
+          </button>
+          <button
+            type="button"
             className={bouton.danger}
             disabled={!confirme}
             onClick={() => {
               setSaisie("");
-              onSupprimer();
+              onSupprimer(true);
             }}
           >
             Télécharger la sauvegarde et supprimer
@@ -44,7 +55,7 @@ export function ModaleSuppression({ ouverte, onFermer, onSupprimer }: Props) {
       }
     >
       <p className="leading-relaxed text-sourdine">
-        Les participants, les cartons, les parties et l'historique seront effacés de cet appareil. Une sauvegarde JSON sera téléchargée juste avant.
+        Les participants, les cartons, les parties et l'historique seront effacés de cet appareil. Vous pouvez télécharger une sauvegarde JSON juste avant.
       </p>
       <div className="flex flex-col gap-1.5">
         <label htmlFor={id} className="font-semibold">
