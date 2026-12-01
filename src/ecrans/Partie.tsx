@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { peutTirer } from "../domain/actions";
 import { normaliser } from "../domain/brouillon";
 import { LIBELLES_TYPE, lignesCompletes, manquants } from "../domain/gains";
-import { enteteLot, libelleLot, type EtatPartie } from "../domain/partie";
+import { enteteLot, libelleLot, tireesDuCarton, type EtatPartie } from "../domain/partie";
 import type { Jeu } from "../domain/types";
 import { Icone } from "../ui/Icone";
 import { Logo } from "../ui/Logo";
@@ -67,13 +67,12 @@ export function Partie({ jeu, partie, actions }: Props) {
   const cartonsTries = useMemo(
     () =>
       jeu.cartons
-        .map((c) => ({ carton: c, manquants: manquants(c.grille, partie.tirees, config.type), horsJeu: partie.horsJeu.get(c.numero) }))
-        .sort((a, b) => Number(!!a.horsJeu) - Number(!!b.horsJeu) || a.manquants - b.manquants || a.carton.numero - b.carton.numero),
+        .map((c) => ({ carton: c, manquants: manquants(c.grille, tireesDuCarton(partie, c.numero), config.type), demarque: partie.demarques.get(c.numero) }))
+        .sort((a, b) => a.manquants - b.manquants || a.carton.numero - b.carton.numero),
     [jeu, partie, config.type],
   );
 
-  const enJeu = cartonsTries.filter((c) => !c.horsJeu).length;
-  const proches = cartonsTries.filter((c) => !c.horsJeu && c.manquants === 1).length;
+  const proches = cartonsTries.filter((c) => c.manquants === 1).length;
   const terme = normaliser(recherche);
   const filtres =
     terme || selection.length
@@ -311,7 +310,7 @@ export function Partie({ jeu, partie, actions }: Props) {
           <div className="flex items-baseline justify-between gap-3">
             <h2 className={titreSection}>Cartons</h2>
             <span className="text-sm text-sourdine">
-              {enJeu} en jeu sur {jeu.cartons.length}
+              {jeu.cartons.length} cartons{partie.demarques.size > 0 && ` dont ${partie.demarques.size} démarqué${partie.demarques.size > 1 ? "s" : ""}`}
             </span>
           </div>
           <RechercheParticipants
@@ -327,11 +326,6 @@ export function Partie({ jeu, partie, actions }: Props) {
               setVisibles(PAR_PAGE);
             }}
           />
-          {enJeu === 0 && !partie.tousLotsAttribues && (
-            <div role="status" className="rounded-xl bg-alerte-pale px-4 py-3.5 leading-snug text-alerte-texte">
-              <strong>Plus aucun carton en jeu.</strong> Les lots restants se jouent en salle : utilisez « Lot gagné en salle ».
-            </div>
-          )}
           {(terme || selection.length > 0) && filtres.length === 0 && <p className="text-sourdine">Aucun carton ne correspond à la recherche.</p>}
           <div className="lg:relative lg:min-h-80 lg:flex-1">
             <div
@@ -340,16 +334,16 @@ export function Partie({ jeu, partie, actions }: Props) {
               className="flex flex-col gap-2.5 lg:absolute lg:inset-0 lg:-mx-1 lg:overflow-y-auto lg:px-1 lg:pb-1"
             >
               <ul className="flex flex-col gap-2.5">
-                {filtres.slice(0, visibles).map(({ carton, manquants: m, horsJeu }) => (
+                {filtres.slice(0, visibles).map(({ carton, manquants: m, demarque }) => (
                   <CartonMini
                     key={carton.numero}
                     numero={carton.numero}
                     titulaire={titulaires.get(carton.numero)!}
                     grille={carton.grille}
-                    tirees={partie.tirees}
+                    tirees={tireesDuCarton(partie, carton.numero)}
                     derniere={derniere}
                     manquants={m}
-                    horsJeu={horsJeu}
+                    demarque={demarque}
                   />
                 ))}
               </ul>
@@ -390,13 +384,13 @@ export function Partie({ jeu, partie, actions }: Props) {
         }
       >
         {partie.enAttente.length > 1 && (
-          <p className="leading-relaxed text-sourdine">Tirez au sort entre bénévoles et choisissez le gagnant. Les autres cartons sortent de la partie.</p>
+          <p className="leading-relaxed text-sourdine">Tirez au sort entre bénévoles et choisissez le gagnant. Tous ces cartons sont démarqués et continuent la partie.</p>
         )}
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 font-semibold">Carton qui remporte le lot</legend>
           {partie.enAttente.map((numero) => {
             const carton = jeu.cartons.find((c) => c.numero === numero)!;
-            const lignes = lignesCompletes(carton.grille, partie.tirees);
+            const lignes = lignesCompletes(carton.grille, tireesDuCarton(partie, numero));
             const coche = gagnant === numero;
             return (
               <label

@@ -1,11 +1,12 @@
 import { manquants } from "./gains";
 import type { Carton, ConfigPartie, Evenement, Jeu } from "./types";
 
-export type RaisonHorsJeu = "gagne" | "non-retenu" | "rejete";
+export type RaisonDemarque = "gagne" | "non-retenu" | "rejete";
 
-export interface HorsJeu {
-  raison: RaisonHorsJeu;
+export interface Demarque {
+  raison: RaisonDemarque;
   lot: number;
+  tirees: ReadonlySet<number>;
 }
 
 export type Action =
@@ -24,7 +25,7 @@ export interface EtatPartie {
   config: ConfigPartie;
   boules: number[];
   tirees: ReadonlySet<number>;
-  horsJeu: ReadonlyMap<number, HorsJeu>;
+  demarques: ReadonlyMap<number, Demarque>;
   lotsAttribues: LotAttribue[];
   lotCourant: number;
   tousLotsAttribues: boolean;
@@ -69,15 +70,16 @@ export function rejouerPartie(index: number, config: ConfigPartie, evenements: E
   }
 
   const boules: number[] = [];
-  const horsJeu = new Map<number, HorsJeu>();
+  const demarquesDepuis = new Map<number, { raison: RaisonDemarque; lot: number; depuis: number }>();
   const lotsAttribues: LotAttribue[] = [];
   let dernierGain = -1;
   pile.forEach((action, i) => {
     if (action.type === "boule") boules.push(action.numero);
-    if (action.type === "rejet") action.cartons.forEach((c) => horsJeu.set(c, { raison: "rejete", lot: action.lot }));
+    const depuis = boules.length;
+    if (action.type === "rejet") action.cartons.forEach((c) => demarquesDepuis.set(c, { raison: "rejete", lot: action.lot, depuis }));
     if (action.type === "gain") {
-      horsJeu.set(action.carton, { raison: "gagne", lot: action.lot });
-      action.nonRetenus.forEach((c) => horsJeu.set(c, { raison: "non-retenu", lot: action.lot }));
+      demarquesDepuis.set(action.carton, { raison: "gagne", lot: action.lot, depuis });
+      action.nonRetenus.forEach((c) => demarquesDepuis.set(c, { raison: "non-retenu", lot: action.lot, depuis }));
       lotsAttribues.push({ lot: action.lot, carton: action.carton });
       dernierGain = i;
     }
@@ -85,6 +87,9 @@ export function rejouerPartie(index: number, config: ConfigPartie, evenements: E
   });
 
   const tirees = new Set(boules);
+  const demarques = new Map<number, Demarque>(
+    [...demarquesDepuis].map(([carton, { raison, lot, depuis }]) => [carton, { raison, lot, tirees: new Set(boules.slice(depuis)) }]),
+  );
   const lotCourant = lotsAttribues.length;
   const tousLotsAttribues = lotCourant >= config.lots.length;
 
@@ -98,7 +103,7 @@ export function rejouerPartie(index: number, config: ConfigPartie, evenements: E
   const enAttente =
     !terminee && !tousLotsAttribues && pile.at(-1)?.type === "boule"
       ? cartons
-          .filter((c) => !horsJeu.has(c.numero) && manquants(c.grille, tirees, config.type) === 0)
+          .filter((c) => manquants(c.grille, demarques.get(c.numero)?.tirees ?? tirees, config.type) === 0)
           .map((c) => c.numero)
       : [];
 
@@ -107,7 +112,7 @@ export function rejouerPartie(index: number, config: ConfigPartie, evenements: E
     config,
     boules,
     tirees,
-    horsJeu,
+    demarques,
     lotsAttribues,
     lotCourant,
     tousLotsAttribues,
@@ -116,6 +121,10 @@ export function rejouerPartie(index: number, config: ConfigPartie, evenements: E
     enAttente,
     terminee,
   };
+}
+
+export function tireesDuCarton(partie: EtatPartie, carton: number): ReadonlySet<number> {
+  return partie.demarques.get(carton)?.tirees ?? partie.tirees;
 }
 
 export interface EtatJeu {

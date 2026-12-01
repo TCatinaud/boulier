@@ -8,7 +8,7 @@ import {
   validerGain,
 } from "./actions";
 import { manquants } from "./gains";
-import { etatJeu } from "./partie";
+import { etatJeu, tireesDuCarton } from "./partie";
 import type { Carton, Donnees, Grille } from "./types";
 
 const grilleA: Grille = [
@@ -88,12 +88,14 @@ describe("déroulement d'une partie", () => {
     expect(d.journal.at(-1)).toMatchObject({ type: "gain-detecte", cartons: [1, 2] });
   });
 
-  it("valider : le gagnant et les non retenus sortent, le lot suivant commence, l'annulation est verrouillée", () => {
+  it("valider : le gagnant et les non retenus sont démarqués, le lot suivant commence, l'annulation est verrouillée", () => {
     let d = tirer(donneesDeTest(), 20, 40, 60, 80, 82, 1);
     d = validerGain(d, 2);
     const p = courante(d);
-    expect(p.horsJeu.get(2)).toEqual({ raison: "gagne", lot: 0 });
-    expect(p.horsJeu.get(1)).toEqual({ raison: "non-retenu", lot: 0 });
+    expect(p.demarques.get(2)).toMatchObject({ raison: "gagne", lot: 0 });
+    expect(p.demarques.get(1)).toMatchObject({ raison: "non-retenu", lot: 0 });
+    expect(tireesDuCarton(p, 2).size).toBe(0);
+    expect(tireesDuCarton(p, 3)).toBe(p.tirees);
     expect(p.lotCourant).toBe(1);
     expect(p.enAttente).toEqual([]);
     expect(p.annulable).toBeNull();
@@ -109,17 +111,29 @@ describe("déroulement d'une partie", () => {
     expect(p.enAttente).toEqual([]);
   });
 
-  it("annuler la boule d'un rejet remet les cartons rejetés en jeu", () => {
+  it("les autres cartons gardent leurs marques jusqu'à la fin de la partie ; un carton démarqué peut regagner", () => {
+    let d = tirer(donneesDeTest(), 4, 13, 35, 55, 20, 40, 60, 80, 82, 1);
+    d = validerGain(d, 1);
+    expect(manquants(grilleC, tireesDuCarton(courante(d), 3), "quine")).toBe(1);
+    d = tirer(d, 75);
+    expect(courante(d).enAttente).toEqual([3]);
+    d = validerGain(d, 3);
+    d = tirer(d, 11, 31, 51, 71, 81);
+    expect(courante(d).enAttente).toEqual([1]);
+  });
+
+  it("annuler la boule d'un rejet annule la remise à zéro des cartons rejetés", () => {
     let d = tirer(donneesDeTest(), 20, 40, 60, 80, 82, 1);
     d = rejeterGain(d);
-    expect(courante(d).horsJeu.get(1)?.raison).toBe("rejete");
+    expect(courante(d).demarques.get(1)?.raison).toBe("rejete");
     expect(courante(d).lotCourant).toBe(0);
     d = tirer(d, 9);
+    expect(tireesDuCarton(courante(d), 1)).toEqual(new Set([9]));
     d = annulerDerniereAction(d);
-    expect(courante(d).horsJeu.size).toBe(2);
+    expect(courante(d).demarques.size).toBe(2);
     d = annulerDerniereAction(d);
     const p = courante(d);
-    expect(p.horsJeu.size).toBe(0);
+    expect(p.demarques.size).toBe(0);
     expect(p.boules).toEqual([20, 40, 60, 80, 82]);
   });
 
@@ -150,7 +164,7 @@ describe("déroulement d'une partie", () => {
     expect(etat.parties[0].terminee).toBe(true);
     expect(etat.courante?.index).toBe(1);
     expect(etat.courante?.boules).toEqual([]);
-    expect(etat.courante?.horsJeu.size).toBe(0);
+    expect(etat.courante?.demarques.size).toBe(0);
     d = terminerPartie(lotGagneEnSalle(d));
     expect(etatJeu(d.jeu!, d.journal).termine).toBe(true);
   });
