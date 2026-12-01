@@ -1,1 +1,69 @@
 @import "tailwindcss";
+
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2-variations");
+}
+
+@font-face {
+  font-family: "Bricolage Grotesque Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+
+@theme {
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-titre: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif;
+
+  --color-nuit: #0f1b3d;
+  --color-nuit-clair: #2c3a63;
+  --color-nuit-texte: #b9c2da;
+  --color-fond: #f4f6fa;
+  --color-pale: #eaeef5;
+  --color-trait: #dce1ec;
+  --color-trait-fort: #c5ccdb;
+  --color-sourdine: #4b5675;
+  --color-indice: #6b7591;
+  --color-bleu: #2546c7;
+  --color-bleu-pale: #e3e9fb;
+  --color-bleu-texte: #1e3aa8;
+  --color-or: #f5b700;
+  --color-or-pale: #fffbeb;
+  --color-alerte-pale: #fff6d6;
+  --color-alerte-texte: #5c4300;
+  --color-vert: #0f7a4d;
+  --color-rouge: #b42318;
+  --color-rouge-pale: #fef3f2;
+  --color-rouge-texte: #7a1a12;
+  --color-focus: #2563eb;
+}
+
+@layer base {
+  body {
+    @apply bg-fond font-sans text-nuit antialiased;
+  }
+
+  button:not(:disabled),
+  [role="tab"] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  input::placeholder {
+    color: var(--color-indice);
+  }
+
+  dialog::backdrop {
+    background: rgb(15 27 61 / 0.6);
+  }
+}
