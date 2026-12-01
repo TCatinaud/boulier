@@ -56,13 +56,12 @@ export function erreursParticipants(brouillon: Brouillon): Map<string, ErreursPa
   return erreurs;
 }
 
+export function normaliser(texte: string): string {
+  return texte.trim().toLocaleLowerCase("fr").normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/\s+/g, " ");
+}
+
 function cleIdentite(p: BrouillonParticipant): string {
-  return `${p.nom}|${p.prenom}`
-    .trim()
-    .toLocaleLowerCase("fr")
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .replace(/\s+/g, " ");
+  return normaliser(`${p.nom}|${p.prenom}`);
 }
 
 export function homonymes(brouillon: Brouillon): Map<string, number[]> {

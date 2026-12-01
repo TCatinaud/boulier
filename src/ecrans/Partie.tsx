@@ -1,13 +1,15 @@
 import { useMemo, useState } from "react";
 import { peutTirer } from "../domain/actions";
+import { normaliser } from "../domain/brouillon";
 import { LIBELLES_TYPE, lignesCompletes, manquants } from "../domain/gains";
 import { enteteLot, libelleLot, type EtatPartie } from "../domain/partie";
 import type { Jeu } from "../domain/types";
 import { Icone } from "../ui/Icone";
 import { Logo } from "../ui/Logo";
 import { Modale } from "../ui/Modale";
-import { bouton, carte, champ, titreSection } from "../ui/styles";
+import { bouton, carte, titreSection } from "../ui/styles";
 import { CartonMini } from "./CartonMini";
+import { RechercheParticipants } from "./RechercheParticipants";
 import { useSaisieClavier } from "./useSaisieClavier";
 
 export interface ActionsPartie {
@@ -31,6 +33,7 @@ const PAR_PAGE = 60;
 
 export function Partie({ jeu, partie, actions }: Props) {
   const [recherche, setRecherche] = useState("");
+  const [selection, setSelection] = useState<string[]>([]);
   const [onglet, setOnglet] = useState<"boules" | "cartons">("boules");
   const [menu, setMenu] = useState(false);
   const [modale, setModale] = useState<"salle" | "fin" | null>(null);
@@ -48,6 +51,19 @@ export function Partie({ jeu, partie, actions }: Props) {
     return new Map(jeu.cartons.map((c) => [c.numero, parId.get(c.participantId) ?? ""]));
   }, [jeu]);
 
+  const participantsRecherche = useMemo(
+    () =>
+      jeu.participants
+        .map((p) => ({
+          id: p.id,
+          nom: `${p.prenom} ${p.nom}`,
+          cles: [normaliser(`${p.prenom} ${p.nom}`), normaliser(`${p.nom} ${p.prenom}`)],
+          cartons: jeu.cartons.filter((c) => c.participantId === p.id).map((c) => c.numero),
+        }))
+        .sort((a, b) => a.nom.localeCompare(b.nom, "fr")),
+    [jeu],
+  );
+
   const cartonsTries = useMemo(
     () =>
       jeu.cartons
@@ -58,10 +74,15 @@ export function Partie({ jeu, partie, actions }: Props) {
 
   const enJeu = cartonsTries.filter((c) => !c.horsJeu).length;
   const proches = cartonsTries.filter((c) => !c.horsJeu && c.manquants === 1).length;
-  const terme = recherche.trim().toLocaleLowerCase("fr");
-  const filtres = terme
-    ? cartonsTries.filter((c) => String(c.carton.numero) === terme || titulaires.get(c.carton.numero)!.toLocaleLowerCase("fr").includes(terme))
-    : cartonsTries;
+  const terme = normaliser(recherche);
+  const filtres =
+    terme || selection.length
+      ? cartonsTries.filter(
+          (c) =>
+            selection.includes(c.carton.participantId) ||
+            (terme && (String(c.carton.numero) === terme || normaliser(titulaires.get(c.carton.numero)!).includes(terme))),
+        )
+      : cartonsTries;
 
   const gagnant = choix !== null && partie.enAttente.includes(choix) ? choix : partie.enAttente[0];
   const nomType = LIBELLES_TYPE[config.type].toLowerCase();
@@ -293,14 +314,16 @@ export function Partie({ jeu, partie, actions }: Props) {
               {enJeu} en jeu sur {jeu.cartons.length}
             </span>
           </div>
-          <input
-            type="search"
-            aria-label="Rechercher un participant ou un numéro de carton"
-            placeholder="Nom, prénom ou n° de carton"
-            className={champ}
-            value={recherche}
-            onChange={(e) => {
-              setRecherche(e.target.value);
+          <RechercheParticipants
+            participants={participantsRecherche}
+            selection={selection}
+            texte={recherche}
+            onSelection={(ids) => {
+              setSelection(ids);
+              setVisibles(PAR_PAGE);
+            }}
+            onTexte={(texte) => {
+              setRecherche(texte);
               setVisibles(PAR_PAGE);
             }}
           />
@@ -309,7 +332,7 @@ export function Partie({ jeu, partie, actions }: Props) {
               <strong>Plus aucun carton en jeu.</strong> Les lots restants se jouent en salle : utilisez « Lot gagné en salle ».
             </div>
           )}
-          {terme && filtres.length === 0 && <p className="text-sourdine">Aucun carton ne correspond à « {recherche.trim()} ».</p>}
+          {(terme || selection.length > 0) && filtres.length === 0 && <p className="text-sourdine">Aucun carton ne correspond à la recherche.</p>}
           <div className="lg:relative lg:min-h-80 lg:flex-1">
             <div
               tabIndex={0}
