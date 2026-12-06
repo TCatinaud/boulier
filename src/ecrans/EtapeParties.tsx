@@ -84,17 +84,10 @@ export function EtapeParties({ brouillon, onChange, onRetour, onCommencer }: Pro
                     <label htmlFor={`lots-${p.id}`} className="text-sm font-semibold md:sr-only">
                       Nombre de lots<span className="sr-only">, partie {n}</span>
                     </label>
-                    <input
+                    <ChampNombreLots
                       id={`lots-${p.id}`}
-                      type="number"
-                      min={1}
-                      max={99}
-                      inputMode="numeric"
-                      className={`${champ} tabular-nums`}
-                      value={p.lots.length}
-                      onChange={(e) => {
-                        if (e.target.value !== "") modifier(p.id, { lots: redimensionnerLots(p.lots, Number(e.target.value)) });
-                      }}
+                      nombre={p.lots.length}
+                      onChange={(nombre) => modifier(p.id, { lots: redimensionnerLots(p.lots, nombre) })}
                     />
                   </div>
                   <fieldset className="col-span-2 md:col-span-1">
@@ -176,5 +169,32 @@ export function EtapeParties({ brouillon, onChange, onRetour, onCommencer }: Pro
         </p>
       </Modale>
     </>
+  );
+}
+
+function ChampNombreLots({ id, nombre, onChange }: { id: string; nombre: number; onChange: (nombre: number) => void }) {
+  const [saisie, setSaisie] = useState<string | null>(null);
+
+  return (
+    <input
+      id={id}
+      type="number"
+      min={1}
+      max={99}
+      inputMode="numeric"
+      className={`${champ} tabular-nums`}
+      value={saisie ?? nombre}
+      onChange={(e) => {
+        const valeur = e.target.value;
+        const n = Number(valeur);
+        if (valeur !== "" && Number.isInteger(n) && n >= 1) {
+          onChange(n);
+          setSaisie(n > 99 ? null : valeur);
+        } else {
+          setSaisie(valeur);
+        }
+      }}
+      onBlur={() => setSaisie(null)}
+    />
   );
 }
